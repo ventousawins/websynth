@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moog-style Web Synthesizer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .container {
+            max-width: 1100px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            width: 100%;
+            border-bottom: 1px solid #333;
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            color: #ff9800;
+            text-shadow: 0 0 10px rgba(255, 152, 0, 0.5);
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #aaa;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+        
+        .synth-panel {
+            background: linear-gradient(to bottom, #222, #111);
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            margin-bottom: 30px;
+            border: 1px solid #333;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .panel-label {
+            background: #111;
+            color: #ff9800;
+            padding: 5px 15px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-bottom: 20px;
+            border: 1px solid #333;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        
+        .synth-layout {
+            display: grid;
+            grid-template-columns: 1fr 3fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        @media (max-width: 900px) {
+            .synth-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+        
+        .control-section {
+            background: rgba(40, 40, 40, 0.8);
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid #333;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            color: #ff9800;
+            text-align: center;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        /* Waveform Selector */
+        .wave-selector {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+        
+        .wave-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px 10px;
+            background: rgba(30, 30, 30, 0.9);
+            border: 2px solid #444;
+            border-radius: 8px;
+            color: #ccc;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .wave-btn:hover {
+            border-color: #ff9800;
+            background: rgba(50, 50, 50, 0.9);
+        }
+        
+        .wave-btn.active {
+            background: rgba(255, 152, 0, 0.2);
+            border-color: #ff9800;
+            box-shadow: 0 0 15px rgba(255, 152, 0, 0.3);
+        }
+        
+        .wave-visual {
+            width: 100%;
+            height: 40px;
+            margin-bottom: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .wave-sine {
+            background: linear-gradient(to right, transparent 0%, #ff9800 50%, transparent 100%);
+        }
+        
+        .wave-sine::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #ff9800;
+            transform: translateY(-50%);
+        }
+        
+        .wave-sine::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid #ff9800;
+            transform: translateY(-50%);
+            animation: sine-wave 2s infinite linear;
+        }
+        
+        @keyframes sine-wave {
+            0% { transform: translateY(-50%) scaleX(1); }
+            50% { transform: translateY(-50%) scaleX(0.5); }
+            100% { transform: translateY(-50%) scaleX(1); }
+        }
+        
+        .wave-square {
+            background: linear-gradient(to right, 
+                transparent 0%, transparent 24%, 
+                #ff9800 25%, #ff9800 49%, 
+                transparent 50%, transparent 74%, 
+                #ff9800 75%, #ff9800 100%);
+        }
+        
+        .wave-sawtooth {
+            background: linear-gradient(45deg, 
+                transparent 0%, transparent 49%, 
+                #ff9800 50%, #ff9800 100%);
+        }
+        
+        /* Knob Controls */
+        .knob-controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 25px;
+        }
+        
+        .knob-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .knob-label {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #aaa;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .knob-value {
+            font-size: 0.8rem;
+            color: #ff9800;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+        
+        .knob {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #333, #111);
+            border: 1px solid #222;
+            box-shadow: 
+                0 5px 10px rgba(0, 0, 0, 0.7),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            position: relative;
+            cursor: pointer;
+            touch-action: none;
+        }
+        
+        .knob::before {
+            content: "";
+            position: absolute;
+            width: 4px;
+            height: 20px;
+            background: #ff9800;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-radius: 2px;
+            box-shadow: 0 0 5px rgba(255, 152, 0, 0.7);
+        }
+        
+        /* ADSR & LFO Panel */
+        .adsr-lfo-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        @media (max-width: 900px) {
+            .adsr-lfo-panel {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        /* Keyboard Area */
+        .keyboard-area {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .octave-control {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            width: 80px;
+        }
+        
+        .octave-display {
+            font-size: 2rem;
+            color: #ff9800;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(255, 152, 0, 0.5);
+        }
+        
+        .octave-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #333, #111);
+            border: 1px solid #222;
+            color: #ff9800;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.7);
+            transition: all 0.2s;
+        }
+        
+        .octave-btn:hover {
+            background: radial-gradient(circle at 30% 30%, #444, #222);
+            transform: scale(1.1);
+        }
+        
+        .octave-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .keyboard {
+            display: flex;
+            flex: 1;
+            justify-content: center;
+            position: relative;
+            height: 180px;
+            margin-top: 20px;
+        }
+        
+        .key {
+            position: relative;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.1s ease;
+        }
+        
+        .white-key {
+            width: 40px;
+            height: 160px;
+            background: linear-gradient(to bottom, #f8f8f8, #e0e0e0);
+            border-radius: 0 0 5px 5px;
+            margin-right: 2px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border: 1px solid #ccc;
+            z-index: 1;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .white-key:hover {
+            background: linear-gradient(to bottom, #fff, #f0f0f0);
+        }
+        
+        .white-key:active, .white-key.active {
+            background: linear-gradient(to bottom, #ff9800, #ff7700);
+            transform: translateY(2px);
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+        }
+        
+        .black-key {
+            width: 26px;
+            height: 100px;
+            background: linear-gradient(to bottom, #333, #111);
+            border-radius: 0 0 4px 4px;
+            position: absolute;
+            z-index: 2;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 10px;
+            font-weight: bold;
+            color: #f0f0f0;
+        }
+        
+        .black-key:hover {
+            background: linear-gradient(to bottom, #444, #222);
+        }
+        
+        .black-key:active, .black-key.active {
+            background: linear-gradient(to bottom, #ff9800, #cc6600);
+            transform: translateY(2px);
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* Info Button & Modal */
+        .info-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255, 152, 0, 0.2);
+            border: 1px solid #ff9800;
+            color: #ff9800;
+            font-size: 1.5rem;
+            font-style: italic;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            z-index: 10;
+        }
+        
+        .info-button:hover {
+            background: rgba(255, 152, 0, 0.4);
+            transform: scale(1.1);
+        }
+        
+        .instructions-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        
+        .modal-content {
+            background: linear-gradient(to bottom, #222, #111);
+            border-radius: 10px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            border: 2px solid #ff9800;
+            box-shadow: 0 0 30px rgba(255, 152, 0, 0.3);
+            position: relative;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 15px;
+        }
+        
+        .modal-title {
+            font-size: 1.8rem;
+            color: #ff9800;
+        }
+        
+        .close-button {
+            background: none;
+            border: none;
+            color: #ff9800;
+            font-size: 1.8rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .close-button:hover {
+            transform: scale(1.2);
+        }
+        
+        .instructions-list {
+            list-style-type: none;
+            margin-bottom: 20px;
+        }
+        
+        .instructions-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid #333;
+            color: #ccc;
+        }
+        
+        .instructions-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .key-map {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .key-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            background: rgba(50, 50, 50, 0.5);
+            border-radius: 5px;
+        }
+        
+        .key-note {
+            color: #ff9800;
+            font-weight: bold;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #333;
+            color: #777;
+            font-size: 0.9rem;
+            width: 100%;
+        }
+        
+        .power-light {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #0f0;
+            box-shadow: 0 0 10px #0f0;
+            margin: 0 auto 10px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        
+        @media (max-width: 768px) {
+            .white-key {
+                width: 30px;
+                height: 140px;
+                font-size: 0.8rem;
+            }
+            
+            .black-key {
+                width: 20px;
+                height: 80px;
+                font-size: 0.7rem;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .knob-controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>MOOG-STYLE SYNTHESIZER</h1>
+            <p class="subtitle">Monophonic 3-wave synthesizer with ADSR, LFO and 3-octave keyboard</p>
+        </header>
+        
+        <main class="synth-panel">
+            <div class="panel-label">ANALOG SYNTHESIZER</div>
+            
+            <div class="info-button" id="info-button">
+                <i>i</i>
+            </div>
+            
+            <div class="synth-layout">
+                <div class="left-panel">
+                    <div class="control-section">
+                        <div class="section-title">Waveform</div>
+                        <div class="wave-selector">
+                            <button id="sine-wave" class="wave-btn active">
+                                <div class="wave-visual wave-sine"></div>
+                                <span>Sine</span>
+                            </button>
+                            <button id="square-wave" class="wave-btn">
+                                <div class="wave-visual wave-square"></div>
+                                <span>Square</span>
+                            </button>
+                            <button id="sawtooth-wave" class="wave-btn">
+                                <div class="wave-visual wave-sawtooth"></div>
+                                <span>Sawtooth</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="control-section">
+                        <div class="section-title">Volume & LFO</div>
+                        <div class="knob-controls">
+                            <div class="knob-container">
+                                <div class="knob" id="volume-knob" data-min="0" data-max="100" data-value="50"></div>
+                                <div class="knob-label">Volume</div>
+                                <div class="knob-value" id="volume-value">50%</div>
+                            </div>
+                            
+                            <div class="knob-container">
+                                <div class="knob" id="lfo-intensity-knob" data-min="0" data-max="100" data-value="30"></div>
+                                <div class="knob-label">LFO Depth</div>
+                                <div class="knob-value" id="lfo-intensity-value">0.30</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="right-panel">
+                    <div class="control-section">
+                        <div class="section-title">ADSR Envelope & LFO Rate</div>
+                        <div class="adsr-lfo-panel">
+                            <div class="knob-container">
+                                <div class="knob" id="attack-knob" data-min="0" data-max="100" data-value="10"></div>
+                                <div class="knob-label">Attack</div>
+                                <div class="knob-value" id="attack-value">0.1s</div>
+                            </div>
+                            
+                            <div class="knob-container">
+                                <div class="knob" id="decay-knob" data-min="0" data-max="100" data-value="30"></div>
+                                <div class="knob-label">Decay</div>
+                                <div class="knob-value" id="decay-value">0.3s</div>
+                            </div>
+                            
+                            <div class="knob-container">
+                                <div class="knob" id="sustain-knob" data-min="0" data-max="100" data-value="70"></div>
+                                <div class="knob-label">Sustain</div>
+                                <div class="knob-value" id="sustain-value">0.70</div>
+                            </div>
+                            
+                            <div class="knob-container">
+                                <div class="knob" id="release-knob" data-min="0" data-max="100" data-value="50"></div>
+                                <div class="knob-label">Release</div>
+                                <div class="knob-value" id="release-value">0.5s</div>
+                            </div>
+                            
+                            <div class="knob-container">
+                                <div class="knob" id="lfo-rate-knob" data-min="0" data-max="100" data-value="20"></div>
+                                <div class="knob-label">LFO Rate</div>
+                                <div class="knob-value" id="lfo-rate-value">5.0 Hz</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="keyboard-area">
+                        <div class="octave-control">
+                            <button class="octave-btn" id="octave-up">
+                                <i class="fas fa-chevron-up"></i>
+                            </button>
+                            <div class="octave-display" id="current-octave">4</div>
+                            <button class="octave-btn" id="octave-down">
+                                <i class="fas fa-chevron-down"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="keyboard" id="keyboard">
+                            <!-- Keyboard will be generated with JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="power-light"></div>
+        </main>
+        
+        <footer>
+            <p>Web Audio Synthesizer | Compatible with modern browsers</p>
+            <p>Use mouse or computer keyboard to play</p>
+        </footer>
+        
+        <!-- Instructions Modal -->
+        <div class="instructions-modal" id="instructions-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">Synthesizer Instructions</h2>
+                    <button class="close-button" id="close-modal">&times;</button>
+                </div>
+                
+                <ul class="instructions-list">
+                    <li>1. Select a waveform by clicking on the visual representation</li>
+                    <li>2. Adjust ADSR knobs to shape the sound envelope</li>
+                    <li>3. Use LFO controls to add modulation to the pitch</li>
+                    <li>4. Adjust volume with the volume knob</li>
+                    <li>5. Use the on-screen keyboard with mouse or computer keys to play</li>
+                    <li>6. Change octaves with the up/down buttons next to the keyboard</li>
+                </ul>
+                
+                <div class="section-title">Computer Keyboard Mapping</div>
+                <div class="key-map">
+                    <div class="key-item">
+                        <span>Keys:</span>
+                        <span class="key-note">A W S E D F T G Y H U J</span>
+                    </div>
+                    <div class="key-item">
+                        <span>Notes:</span>
+                        <span class="key-note">C C# D D# E F F# G G# A A# B</span>
+                    </div>
+                    <div class="key-item">
+                        <span>Keys:</span>
+                        <span class="key-note">K O L P ; '</span>
+                    </div>
+                    <div class="key-item">
+                        <span>Notes:</span>
+                        <span class="key-note">C C# D D# E F</span>
+                    </div>
+                </div>
+                
+                <p style="margin-top: 20px; color: #ff9800; font-style: italic;">
+                    Note: Click anywhere on the page to activate audio (browser requirement)
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Synthesizer global variables
+        let audioContext;
+        let oscillator;
+        let gainNode;
+        let lfo;
+        let lfoGain;
+        let currentWaveType = 'sine';
+        let currentOctave = 4;
+        let activeNote = null;
+        let adsrSettings = {
+            attack: 0.1,
+            decay: 0.3,
+            sustain: 0.7,
+            release: 0.5
+        };
+        
+        // Note frequencies (for octave 4)
+        const noteFrequencies = {
+            'C': 261.63,
+            'C#': 277.18,
+            'D': 293.66,
+            'D#': 311.13,
+            'E': 329.63,
+            'F': 349.23,
+            'F#': 369.99,
+            'G': 392.00,
+            'G#': 415.30,
+            'A': 440.00,
+            'A#': 466.16,
+            'B': 493.88
+        };
+        
+        // Keyboard key to note mapping
+        const keyToNote = {
+            'a': 'C',
+            'w': 'C#',
+            's': 'D',
+            'e': 'D#',
+            'd': 'E',
+            'f': 'F',
+            't': 'F#',
+            'g': 'G',
+            'y': 'G#',
+            'h': 'A',
+            'u': 'A#',
+            'j': 'B',
+            'k': 'C',
+            'o': 'C#',
+            'l': 'D',
+            'p': 'D#',
+            ';': 'E',
+            "'": 'F'
+        };
+        
+        // Initialize audio context on first user interaction
+        function initAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                createAudioNodes();
+                console.log('Audio context initialized');
+            }
+        }
+        
+        // Create audio nodes
+        function createAudioNodes() {
+            // Main gain node for volume control
+            gainNode = audioContext.createGain();
+            gainNode.gain.value = 0.5;
+            gainNode.connect(audioContext.destination);
+            
+            // LFO setup
+            lfo = audioContext.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.value = 5;
+            lfo.start();
+            
+            lfoGain = audioContext.createGain();
+            lfoGain.gain.value = 0;
+            
+            lfo.connect(lfoGain);
+        }
+        
+        // Play a note
+        function playNote(note, octave = currentOctave) {
+            if (!audioContext) initAudioContext();
+            
+            // Stop current note if active (monophonic)
+            if (activeNote) {
+                stopNote();
+            }
+            
+            // Calculate frequency based on octave
+            const frequency = noteFrequencies[note] * Math.pow(2, octave - 4);
+            
+            // Create oscillator
+            oscillator = audioContext.createOscillator();
+            oscillator.type = currentWaveType;
+            oscillator.frequency.value = frequency;
+            
+            // Connect LFO to oscillator frequency
+            lfoGain.connect(oscillator.frequency);
+            
+            // Create ADSR gain node
+            const adsrGain = audioContext.createGain();
+            const now = audioContext.currentTime;
+            
+            // Apply ADSR envelope
+            adsrGain.gain.setValueAtTime(0, now);
+            adsrGain.gain.linearRampToValueAtTime(1, now + adsrSettings.attack);
+            adsrGain.gain.linearRampToValueAtTime(
+                adsrSettings.sustain, 
+                now + adsrSettings.attack + adsrSettings.decay
+            );
+            
+            // Connect nodes
+            oscillator.connect(adsrGain);
+            adsrGain.connect(gainNode);
+            
+            // Start oscillator
+            oscillator.start();
+            
+            // Save reference to active note
+            activeNote = {
+                oscillator: oscillator,
+                adsrGain: adsrGain,
+                note: note,
+                octave: octave
+            };
+            
+            // Update key visual
+            updateKeyVisual(note, octave, true);
+        }
+        
+        // Stop current note
+        function stopNote() {
+            if (!activeNote) return;
+            
+            const now = audioContext.currentTime;
+            
+            // Apply release phase
+            activeNote.adsrGain.gain.cancelScheduledValues(now);
+            activeNote.adsrGain.gain.setValueAtTime(activeNote.adsrGain.gain.value, now);
+            activeNote.adsrGain.gain.linearRampToValueAtTime(0, now + adsrSettings.release);
+            
+            // Stop oscillator after release time
+            setTimeout(() => {
+                if (activeNote && activeNote.oscillator) {
+                    activeNote.oscillator.stop();
+                }
+            }, adsrSettings.release * 1000);
+            
+            // Update key visual
+            updateKeyVisual(activeNote.note, activeNote.octave, false);
+            
+            // Clear reference
+            activeNote = null;
+        }
+        
+        // Update key visual state
+        function updateKeyVisual(note, octave, isActive) {
+            const keyElement = document.querySelector(`.key[data-note="${note}"][data-octave="${octave}"]`);
+            if (keyElement) {
+                if (isActive) {
+                    keyElement.classList.add('active');
+                } else {
+                    keyElement.classList.remove('active');
+                }
+            }
+        }
+        
+        // Set waveform type
+        function setWaveType(type) {
+            currentWaveType = type;
+            
+            // Update waveform buttons
+            document.querySelectorAll('.wave-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            document.getElementById(`${type}-wave`).classList.add('active');
+            
+            // Update oscillator if active
+            if (activeNote && oscillator) {
+                oscillator.type = currentWaveType;
+            }
+        }
+        
+        // Change octave
+        function changeOctave(direction) {
+            if (direction === 'up' && currentOctave < 6) {
+                currentOctave++;
+            } else if (direction === 'down' && currentOctave > 2) {
+                currentOctave--;
+            }
+            
+            document.getElementById('current-octave').textContent = currentOctave;
+            
+            // Update octave in keys
+            document.querySelectorAll('.key').forEach(key => {
+                const note = key.getAttribute('data-note');
+                const octaveOffset = parseInt(key.getAttribute('data-octave-offset')) || 0;
+                const octave = currentOctave + octaveOffset;
+                key.setAttribute('data-octave', octave);
+                
+                // Update key label
+                const keyLabel = key.querySelector('.key-label');
+                if (keyLabel) {
+                    keyLabel.textContent = `${note}${octave}`;
+                }
+            });
+        }
+        
+        // Generate keyboard
+        function generateKeyboard() {
+            const keyboard = document.getElementById('keyboard');
+            keyboard.innerHTML = '';
+            
+            // White keys
+            const whiteKeys = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+            // Black keys with their positions
+            const blackKeys = [
+                {note: 'C#', pos: 0},
+                {note: 'D#', pos: 1},
+                {note: 'F#', pos: 3},
+                {note: 'G#', pos: 4},
+                {note: 'A#', pos: 5}
+            ];
+            
+            // Generate two octaves (24 keys)
+            for (let octaveOffset = 0; octaveOffset < 2; octaveOffset++) {
+                for (let i = 0; i < 7; i++) {
+                    const note = whiteKeys[i];
+                    const octave = currentOctave + octaveOffset;
+                    
+                    // White key
+                    const key = document.createElement('div');
+                    key.className = 'key white-key';
+                    key.setAttribute('data-note', note);
+                    key.setAttribute('data-octave-offset', octaveOffset);
+                    key.setAttribute('data-octave', octave);
+                    
+                    const keyLabel = document.createElement('div');
+                    keyLabel.className = 'key-label';
+                    keyLabel.textContent = `${note}${octave}`;
+                    key.appendChild(keyLabel);
+                    
+                    key.addEventListener('mousedown', () => {
+                        initAudioContext();
+                        playNote(note, octave);
+                    });
+                    
+                    key.addEventListener('mouseup', stopNote);
+                    key.addEventListener('mouseleave', stopNote);
+                    
+                    keyboard.appendChild(key);
+                }
+            }
+            
+            // Add black keys for both octaves
+            for (let octaveOffset = 0; octaveOffset < 2; octaveOffset++) {
+                blackKeys.forEach(blackKey => {
+                    const note = blackKey.note;
+                    const octave = currentOctave + octaveOffset;
+                    
+                    const key = document.createElement('div');
+                    key.className = 'key black-key';
+                    key.setAttribute('data-note', note);
+                    key.setAttribute('data-octave', octave);
+                    
+                    // Position black key
+                    const whiteKeysElements = document.querySelectorAll('.white-key');
+                    const baseIndex = octaveOffset * 7;
+                    const position = baseIndex + blackKey.pos;
+                    
+                    if (whiteKeysElements[position]) {
+                        const whiteKeyRect = whiteKeysElements[position].getBoundingClientRect();
+                        const keyboardRect = keyboard.getBoundingClientRect();
+                        
+                        const leftPosition = whiteKeyRect.left - keyboardRect.left + whiteKeyRect.width - 13;
+                        key.style.left = `${leftPosition}px`;
+                    }
+                    
+                    const keyLabel = document.createElement('div');
+                    keyLabel.className = 'key-label';
+                    keyLabel.textContent = `${note}${octave}`;
+                    key.appendChild(keyLabel);
+                    
+                    key.addEventListener('mousedown', () => {
+                        initAudioContext();
+                        playNote(note, octave);
+                    });
+                    
+                    key.addEventListener('mouseup', stopNote);
+                    key.addEventListener('mouseleave', stopNote);
+                    
+                    keyboard.appendChild(key);
+                });
+            }
+        }
+        
+        // Update ADSR settings
+        function updateADSR() {
+            adsrSettings.attack = parseFloat(document.getElementById('attack-knob').getAttribute('data-value')) / 100;
+            adsrSettings.decay = parseFloat(document.getElementById('decay-knob').getAttribute('data-value')) / 100;
+            adsrSettings.sustain = parseFloat(document.getElementById('sustain-knob').getAttribute('data-value')) / 100;
+            adsrSettings.release = parseFloat(document.getElementById('release-knob').getAttribute('data-value')) / 100;
+            
+            // Update displayed values
+            document.getElementById('attack-value').textContent = adsrSettings.attack.toFixed(1) + 's';
+            document.getElementById('decay-value').textContent = adsrSettings.decay.toFixed(1) + 's';
+            document.getElementById('sustain-value').textContent = adsrSettings.sustain.toFixed(2);
+            document.getElementById('release-value').textContent = adsrSettings.release.toFixed(1) + 's';
+        }
+        
+        // Update LFO settings
+        function updateLFO() {
+            const lfoRate = parseFloat(document.getElementById('lfo-rate-knob').getAttribute('data-value')) / 10;
+            const lfoIntensity = parseFloat(document.getElementById('lfo-intensity-knob').getAttribute('data-value')) / 100 * 50;
+            
+            // Update displayed values
+            document.getElementById('lfo-rate-value').textContent = lfoRate.toFixed(1) + ' Hz';
+            document.getElementById('lfo-intensity-value').textContent = (lfoIntensity / 50).toFixed(2);
+            
+            // Apply to LFO
+            if (lfo) {
+                lfo.frequency.value = lfoRate;
+                lfoGain.gain.value = lfoIntensity;
+            }
+        }
+        
+        // Update volume
+        function updateVolume() {
+            const volume = parseFloat(document.getElementById('volume-knob').getAttribute('data-value')) / 100;
+            document.getElementById('volume-value').textContent = Math.round(volume * 100) + '%';
+            
+            if (gainNode) {
+                gainNode.gain.value = volume;
+            }
+        }
+        
+        // Knob control implementation
+        function setupKnob(knobElement) {
+            let isDragging = false;
+            let startY = 0;
+            let startValue = 0;
+            
+            knobElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                startY = e.clientY;
+                startValue = parseFloat(knobElement.getAttribute('data-value'));
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                
+                const deltaY = startY - e.clientY;
+                const sensitivity = 0.5;
+                const min = parseFloat(knobElement.getAttribute('data-min'));
+                const max = parseFloat(knobElement.getAttribute('data-max'));
+                
+                let newValue = startValue + deltaY * sensitivity;
+                newValue = Math.max(min, Math.min(max, newValue));
+                
+                knobElement.setAttribute('data-value', Math.round(newValue));
+                
+                // Rotate knob visually
+                const rotation = (newValue - min) / (max - min) * 270 - 135;
+                knobElement.style.transform = `rotate(${rotation}deg)`;
+                
+                // Update corresponding setting
+                const knobId = knobElement.id;
+                if (knobId.includes('attack') || knobId.includes('decay') || 
+                    knobId.includes('sustain') || knobId.includes('release')) {
+                    updateADSR();
+                } else if (knobId.includes('lfo')) {
+                    updateLFO();
+                } else if (knobId.includes('volume')) {
+                    updateVolume();
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            // Initialize knob rotation
+            const min = parseFloat(knobElement.getAttribute('data-min'));
+            const max = parseFloat(knobElement.getAttribute('data-max'));
+            const value = parseFloat(knobElement.getAttribute('data-value'));
+            const rotation = (value - min) / (max - min) * 270 - 135;
+            knobElement.style.transform = `rotate(${rotation}deg)`;
+        }
+        
+        // Show/hide instructions modal
+        function toggleInstructionsModal() {
+            const modal = document.getElementById('instructions-modal');
+            modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
+        }
+        
+        // Initialize when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            // Generate keyboard
+            generateKeyboard();
+            
+            // Setup waveform buttons
+            document.getElementById('sine-wave').addEventListener('click', () => setWaveType('sine'));
+            document.getElementById('square-wave').addEventListener('click', () => setWaveType('square'));
+            document.getElementById('sawtooth-wave').addEventListener('click', () => setWaveType('sawtooth'));
+            
+            // Setup knobs
+            document.querySelectorAll('.knob').forEach(setupKnob);
+            
+            // Setup octave buttons
+            document.getElementById('octave-up').addEventListener('click', () => changeOctave('up'));
+            document.getElementById('octave-down').addEventListener('click', () => changeOctave('down'));
+            
+            // Setup info button and modal
+            document.getElementById('info-button').addEventListener('click', toggleInstructionsModal);
+            document.getElementById('close-modal').addEventListener('click', toggleInstructionsModal);
+            
+            // Close modal when clicking outside
+            document.getElementById('instructions-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'instructions-modal') {
+                    toggleInstructionsModal();
+                }
+            });
+            
+            // Keyboard events
+            document.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                if (keyToNote[key] && !e.repeat) {
+                    e.preventDefault();
+                    initAudioContext();
+                    playNote(keyToNote[key], currentOctave);
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                const key = e.key.toLowerCase();
+                if (keyToNote[key]) {
+                    e.preventDefault();
+                    stopNote();
+                }
+            });
+            
+            // Initialize values
+            updateADSR();
+            updateLFO();
+            updateVolume();
+            
+            // Activate audio on first click
+            document.addEventListener('click', initAudioContext, { once: true });
+            
+            console.log('Moog-style synthesizer ready. Click anywhere to activate audio.');
+        });
+    </script>
+</body>
+</html>
